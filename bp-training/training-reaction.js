@@ -1,96 +1,56 @@
 'use strict';
 (() => {
-  const origin = 'https://app.neondream.cn';
-  const playerUrl = origin + '/reaction-training/';
-  const coachUrl = playerUrl + 'coach.html?v=20261002-pairing';
-  let active = null;
-  let pendingPublish = null;
-  const theme = () => document.body.classList.contains('theme-light') ? 'light' : 'dark';
-  function sendTheme() {
-    if (active?.mode === 'coach') active.frame.contentWindow?.postMessage({ type: 'bp-reaction-theme', theme: theme() }, origin);
-  }
-  function sendViewport(){if(!active)return;const rect=active.frame.getBoundingClientRect();active.frame.contentWindow?.postMessage({type:'bp-training-viewport',top:Math.max(0,-rect.top),height:Math.max(240,Math.min(window.innerHeight,rect.bottom)-Math.max(0,rect.top))},origin);}
-  window.addEventListener('scroll',sendViewport,{passive:true});window.addEventListener('resize',sendViewport);
-  async function authorize() {
-    const current = active;
-    if (!current || current.mode !== 'coach' || current.authorizing) return;
-    current.authorizing = true;
-    try {
-      const result = window.trainingAPI?.reactionSession ? await window.trainingAPI.reactionSession()
-        : window.trainingWebAuthorization ? { ok: true, session: await window.trainingWebAuthorization.session() } : { ok: false, message: '需要有效 BP 授权。' };
-      if (active !== current) return;
-      current.frame.contentWindow.postMessage(result.ok
-        ? { type: 'bp-reaction-session', session: result.session }
-        : { type: 'bp-reaction-auth-error', message: result.message || '需要有效 BP 授权。' }, origin);
-    } catch {
-      if (active === current) current.frame.contentWindow.postMessage({ type: 'bp-reaction-auth-error', message: '授权验证暂时无法连接，请重试。' }, origin);
-    } finally { current.authorizing = false; }
-  }
-  window.addEventListener('bp-training-unlocked', () => { if (active?.ready && !active.authorized) authorize(); });
-  window.addEventListener('message', event => {
-    if (!active || event.origin !== origin || event.source !== active.frame.contentWindow) return;
-    if (event.data?.type === 'bp-reaction-ready') { active.ready = true; active.loading.hidden = true; active.failure.hidden=true; clearTimeout(active.timeout); sendTheme();sendViewport(); authorize(); }
-    if (event.data?.type === 'bp-reaction-renew') { window.trainingWebAuthorization?.clear(); authorize(); }
-    if (event.data?.type === 'bp-reaction-authenticated') {
-      active.authorized = true;
-      window.dispatchEvent(new CustomEvent('bp-training-role', { detail: event.data.session?.role || 'none' }));
-      if (active.initialView) active.frame.contentWindow.postMessage({ type: 'bp-training-view', view: active.initialView }, origin);
-      if (pendingPublish) active.frame.contentWindow.postMessage({ type: 'bp-training-publish', catalog: pendingPublish.catalog, version: pendingPublish.version }, origin);
+  const devices=[['touch','触屏组'],['mouse','鼠标组']];
+  let wrapper=null, pending=null, loadedAt=0, timer=null;
+  function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
+  function show(boards){
+    for(const [device] of devices)if(!Array.isArray(boards.find(item=>item.device===device)?.rows))throw Error('榜单响应不完整');
+    wrapper.replaceChildren();
+    for(const [device,name] of devices){
+      const board=boards.find(item=>item.device===device);
+      const card=el('section',undefined,'reaction-board');
+      const heading=el('div',undefined,'board-heading');heading.append(el('h3',name));card.append(heading);
+      if(!board.rows.length)card.append(el('p','本周暂无成绩','board-empty'));
+      else{
+        const table=el('table');table.setAttribute('aria-label',name+'每周挑战榜');
+        const head=el('tr');for(const text of ['排名','选手','反应时间','正确率'])head.append(el('th',text));
+        const thead=el('thead');thead.append(head);const body=el('tbody');
+        for(const row of board.rows){
+          const line=el('tr',undefined,Number(row.rank)===1?'board-first':'');
+          const time=Number(row.time_ms);const score=row.time_ms!=null&&Number.isFinite(time)?Math.round(time)+' ms':'—';
+          line.append(el('td',String(row.rank),'board-rank'),el('td',String(row.name||'—'),'board-name'),el('td',score,'board-score'));
+          line.append(el('td',row.accuracy==null?'—':Number(row.accuracy).toFixed(1).replace(/\.0$/,'')+'%','board-accuracy'));
+          body.append(line);
+        }
+        table.append(thead,body);card.append(table);
+      }
+      wrapper.append(card);
     }
-    if (event.data?.type === 'bp-training-catalog') window.dispatchEvent(new CustomEvent('bp-training-catalog', { detail: { catalog: event.data.catalog, version: event.data.version } }));
-    if(event.data?.type==='bp-training-navigate'){active.initialView=event.data.view;window.dispatchEvent(new CustomEvent('bp-training-navigate',{detail:event.data.view}));}
-    if(event.data?.type==='bp-training-height'&&Number.isFinite(event.data.height)){active.frame.style.height=Math.max(420,Math.min(6000,event.data.height+8))+'px';sendViewport();}
-    if (event.data?.type === 'bp-training-published' && pendingPublish) { clearTimeout(pendingPublish.timeout); window.dispatchEvent(new CustomEvent('bp-training-published', {detail:event.data.version})); pendingPublish.resolve({version:event.data.version,catalog:event.data.catalog}); pendingPublish = null; }
-    if (event.data?.type === 'bp-training-publish-error' && pendingPublish) { clearTimeout(pendingPublish.timeout); pendingPublish.reject(Error(event.data.message || '发布失败')); pendingPublish = null; }
-  });
-  new MutationObserver(sendTheme).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  function dispose() {
-    if (pendingPublish) { clearTimeout(pendingPublish.timeout); pendingPublish.reject(Error('训练页面已关闭，请重新发布。')); pendingPublish = null; }
-    if (!active) return;
-    clearTimeout(active.timeout); active.frame.src = 'about:blank'; active.wrapper.remove(); active = null;
   }
-  function create(container, initialView = 'leaderboard') {
-    if (active) {
-      active.wrapper.hidden = false;
-      active.initialView = initialView;
-      if (active.authorized) active.frame.contentWindow.postMessage({ type: 'bp-training-view', view: initialView }, origin);
-      else if (active.ready) authorize();
-      sendTheme(); sendViewport();
-      return;
-    }
-    const wrapper = document.createElement('section'); wrapper.className = 'reaction-embed';
-    const frame = document.createElement('iframe'); frame.title = '反应训练教练视角';
-    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-downloads allow-modals');
-    frame.setAttribute('allow', 'fullscreen'); frame.referrerPolicy = 'strict-origin-when-cross-origin';
-    const loading = document.createElement('div'); loading.className = 'reaction-loading'; loading.setAttribute('role', 'status');
-    const link = document.createElement('a'); link.textContent = '独立打开'; link.href = coachUrl; link.target = '_blank'; link.rel = 'noopener';
-    const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = '重新加载';
-    const failure=document.createElement('div');failure.className='reaction-actions';failure.hidden=true;failure.append(retry,link);
-    // Keep the iframe attached outside the rebuilt catalogue to preserve its session.
-    wrapper.append(loading,failure,frame); document.getElementById('book').after(wrapper);
-    const state = { frame, wrapper, mode: 'coach', loading, failure, ready: false, authorized: false, timeout: null, initialView, attempts:0 };
-    active = state;
-    function navigate(mode) {
-      state.mode = mode; state.ready = false; state.authorized = false; loading.hidden = false; loading.textContent = '正在载入训练…';
-      failure.hidden=true;clearTimeout(state.timeout); frame.src = coachUrl + '&reload=' + Date.now();
-      link.href = mode === 'coach' ? coachUrl : playerUrl;
-      link.onclick = event => { if (window.trainingAPI?.openReaction) { event.preventDefault(); window.trainingAPI.openReaction(mode); } };
-      state.timeout = setTimeout(() => { if (active === state && !state.ready) { if(state.attempts++<1){navigate('coach');return;} loading.hidden = false; loading.textContent = '训练页面暂时无法载入。';failure.hidden=false; } }, 15000);
-    }
-    frame.onload = () => { if (state.mode === 'player') { state.ready = true; loading.hidden = true; clearTimeout(state.timeout); } };
-    retry.onclick = () => {state.attempts=0;navigate('coach');};
-    navigate('coach');
+  async function refresh(){
+    if(pending)return pending;
+    const button=document.getElementById('boards-refresh');button.disabled=true;
+    const note=el('p','正在读取榜单…','boards-status');note.setAttribute('role','status');
+    wrapper.querySelector('.boards-status')?.remove();wrapper.prepend(note);
+    pending=(async()=>{
+      try{
+        let data;
+        if(window.trainingAPI?.readBoards)data=await window.trainingAPI.readBoards();
+        else{const response=await fetch('https://download.neondream.cn/api/public/reaction-challenge-boards',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('榜单暂时无法读取');data={ok:true,...await response.json()};}
+        if(!data?.ok||!Array.isArray(data.boards))throw Error('榜单暂时无法读取');
+        show(data.boards);loadedAt=Date.now();
+      }catch{note.textContent='榜单暂时无法读取，请点击刷新重试';if(!note.isConnected)wrapper.prepend(note);}
+      finally{button.disabled=false;pending=null;}
+    })();return pending;
   }
-  function publishCatalog(catalog, version) {
-    if (!active) return Promise.reject(Error('请先打开训练安排。'));
-    if (pendingPublish) return Promise.reject(Error('正在发布，请稍候。'));
-    return new Promise((resolve,reject) => {
-      const timeout = setTimeout(() => { if (pendingPublish) { pendingPublish = null; reject(Error('发布超时，请确认网络和授权后重试。')); } }, 20000);
-      pendingPublish = { catalog: JSON.parse(JSON.stringify(catalog)), version, resolve, reject, timeout };
-      if (active.authorized) active.frame.contentWindow.postMessage({ type: 'bp-training-publish', catalog: pendingPublish.catalog, version }, origin);
-    });
+  function create(){
+    if(!wrapper){wrapper=el('section',undefined,'reaction-boards');document.getElementById('book').after(wrapper);}
+    wrapper.hidden=false;
+    if(!loadedAt||Date.now()-loadedAt>30000)void refresh();
+    clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&!wrapper.hidden)void refresh();},60000);
   }
-  function hide() { if (active) active.wrapper.hidden = true; }
-  window.addEventListener('beforeunload', dispose);
-  window.trainingReaction = { create, hide, dispose, publishCatalog };
+  function hide(){if(wrapper)wrapper.hidden=true;clearInterval(timer);}
+  function dispose(){hide();wrapper?.remove();wrapper=null;loadedAt=0;}
+  window.addEventListener('beforeunload',dispose);
+  window.trainingReaction={create,hide,dispose,refresh};
 })();

@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://app.neondream.cn/reaction-training/; frame-src https://app.neondream.cn/reaction-training/; connect-src https://download.neondream.cn; object-src 'none'; base-uri 'none'">
   <title>训练</title>
-  <link rel="stylesheet" href="training.ae3f9328143c.css">
-  <script defer src="training-catalog.7ec9f01c49b6.js"></script>
-  <script defer src="training-migration.6c0d58eb852b.js"></script>
+  <link rel="stylesheet" href="training.5e9fe528c4d1.css">
+  <script defer src="training-catalog.6bb55d056cfe.js"></script>
+  <script defer src="training-migration.e7582364e878.js"></script>
   <script defer src="training-reaction.js?v=2.0.5"></script>
-  <script defer src="training-web-gate.a4a358ec670d.js"></script>
   <script defer src="training-view.js?v=2.0.5"></script>
 </head>
 <body class="web-locked">
-  <header><h1>训练</h1><div class="header-actions"><span id="sync-status" role="status" hidden></span><button id="sync-retry" hidden>重试</button><button id="edit" aria-pressed="false">编辑</button><button id="phone-open">选手入口</button><button id="training-close" class="icon-button" aria-label="关闭训练" title="关闭训练" hidden>×</button></div><input id="importfile" type="file" accept=".json,application/json" hidden></header>
+  <header><h1>训练</h1><div class="header-actions"><span id="sync-status" role="status" hidden></span><button id="sync-retry" hidden>重试</button><button id="edit" aria-pressed="false" hidden>编辑</button><button id="schedule-open">训练安排</button><button id="training-close" class="icon-button" aria-label="关闭训练" title="关闭训练" hidden>×</button></div><input id="importfile" type="file" accept=".json,application/json" hidden></header>
   <div id="more" hidden><button id="publish-catalog"></button><button id="load-shared"></button><button id="backup"></button><button id="restore"></button><button id="history"></button><button id="legacy-export" hidden></button></div>
-  <nav class="training-primary" aria-label="训练页面"><button id="schedule-open">训练安排</button><button id="players-open">选手与队伍</button><button id="catalog-open">训练内容</button></nav>
+  <button id="catalog-open" hidden>训练内容</button>
   <dialog id="phone-dialog"><div class="phone-heading"><h2>选手手机入口</h2><button id="phone-close" aria-label="关闭" class="icon-button">×</button></div><img src="https://app.neondream.cn/reaction-training/reaction-training-qr.png" width="200" height="200" alt="选手训练二维码"><button id="phone-copy">复制链接</button><a href="https://app.neondream.cn/reaction-training/" target="_blank" rel="noopener">打开选手页面</a></dialog>
   <nav id="category-tabs" aria-label="训练分类"></nav>
+  <div id="reaction-heading" hidden><div><h2>反应测试</h2><span>本周挑战榜</span></div><div class="reaction-controls"><button id="boards-refresh" aria-label="刷新榜单" title="刷新榜单">刷新</button><button id="phone-open">选手入口</button></div></div>
   <div class="toolbar"><nav id="group-tabs" aria-label="训练分类" hidden></nav><div class="search"><input id="project-search" type="search" placeholder="搜索训练项目" aria-label="搜索训练项目"><button id="clear-search" class="icon-button" title="清除搜索" aria-label="清除搜索" hidden>×</button></div></div>
   <p id="status" role="status" hidden></p>
   <main id="book"></main>

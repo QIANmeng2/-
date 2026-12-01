@@ -33,4 +33,17 @@ function updateTrainingBlockCatalog(current){
   }
   return result;
 }
-if(typeof module!=='undefined'){module.exports=updateTrainingMeetingCatalog;module.exports.course=updateTrainingCourseCatalog;module.exports.blocks=updateTrainingBlockCatalog;}
+function updateAcademyTrainingCatalog(current,defaults,refreshCourses=false){
+  const result=updateTrainingBlockCatalog(current),base=updateTrainingBlockCatalog(defaults);
+  result.basics=result.basics.filter(item=>!/英雄熟练度|卡视野/.test(item.title));
+  result.scenes=result.scenes.filter(item=>!['pov-class','kpl-replica'].includes(item.id)&&!/第一视角.*课|复刻.*(?:KPL|阵容)/i.test(item.title));
+  for(const [key,id,legacy] of [['basics','support-combo',/游走.*(?:技巧|命中率)/],['scenes','communication',/沟通.*(?:课|训练)/]]){
+    const canonical=base[key].find(item=>item.id===id);
+    const index=result[key].findIndex(item=>item.id===id||legacy.test(item.title));
+    if(index<0){if(refreshCourses&&canonical)result[key].push(canonical);continue;}
+    const item=result[key][index];
+    if(canonical&&(refreshCourses||item.title!==canonical.title))result[key][index]={...item,...canonical,id:item.id};
+  }
+  return result;
+}
+if(typeof module!=='undefined'){module.exports=updateTrainingMeetingCatalog;module.exports.course=updateTrainingCourseCatalog;module.exports.blocks=updateTrainingBlockCatalog;module.exports.academy=updateAcademyTrainingCatalog;}

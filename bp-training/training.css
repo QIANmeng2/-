@@ -1,4 +1,30 @@
 :root{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:0;color-scheme:dark;background:#151517;color:#eee}
+/* Native read-only reaction boards. */
+#reaction-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:24px 24px 20px}
+#reaction-heading>div:first-child{display:flex;align-items:baseline;gap:12px}
+#reaction-heading h2{margin:0;font-size:20px;font-weight:650}
+#reaction-heading span{font-size:12px;color:var(--muted)}
+.reaction-controls{display:flex;gap:8px}
+#phone-open{color:var(--accent);background:var(--selected);border-color:transparent}
+.reaction-boards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0 24px 28px;align-items:start}
+.reaction-board{min-width:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
+.board-heading{display:flex;gap:12px;align-items:center;padding:20px 18px 18px}
+.board-number{font-size:12px;font-weight:600;color:var(--accent);background:var(--selected);border-radius:8px;padding:6px 8px;font-variant-numeric:tabular-nums}
+.board-heading h3{font-size:16px;margin:0;font-weight:650}
+.reaction-board table{width:100%;border-collapse:collapse;font-size:13px}
+.reaction-board th{font-weight:400;color:var(--muted);font-size:11px;padding:10px 8px;background:var(--field);text-align:right;white-space:nowrap}
+.reaction-board td{padding:14px 8px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.reaction-board th:first-child,.reaction-board td:first-child{padding-left:18px;text-align:center;width:44px}
+.reaction-board th:nth-child(2),.reaction-board td:nth-child(2){text-align:left;white-space:normal;overflow-wrap:anywhere}
+.reaction-board th:last-child,.reaction-board td:last-child{padding-right:18px}
+.board-rank{color:var(--muted)}.board-name{font-weight:600}.board-score{font-weight:650}.board-accuracy{color:var(--muted)}
+.board-first{background:linear-gradient(100deg,#d7aa4113,transparent)}
+.board-first .board-rank,.board-first .board-name,.board-first .board-score{color:#d8ac51}
+body.theme-light .board-first .board-rank,body.theme-light .board-first .board-name,body.theme-light .board-first .board-score{color:#996b16}
+.board-empty{padding:36px 16px 48px;text-align:center;color:var(--muted);font-size:13px}
+.boards-status{grid-column:1/-1;color:var(--muted);padding:12px 0;margin:0}
+@media(max-width:960px){.reaction-boards{grid-template-columns:1fr}.reaction-board td{padding-top:12px;padding-bottom:12px}}
+@media(max-width:650px){#reaction-heading{padding:20px 12px 16px;flex-wrap:wrap}.reaction-boards{padding:0 12px 20px;gap:12px}#reaction-heading h2{font-size:18px}}
 .reaction-embed{width:100%;margin:0 0 24px;background:var(--surface)}.reaction-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.reaction-actions button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--selected)}.reaction-actions>a{margin-left:auto;color:var(--accent);font-size:13px}.reaction-embed iframe{display:block;width:100%;height:min(760px,78vh);min-height:460px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}.reaction-loading{padding:12px 0;color:var(--muted);font-size:13px}.reaction-phone{position:relative}.reaction-phone summary{padding:8px 12px;border:1px solid var(--line);border-radius:6px;font-size:14px;font-weight:400;min-height:36px}.reaction-phone summary:before{display:none}.reaction-phone img{display:block;background:#fff;padding:8px;object-fit:contain}.reaction-phone>a{color:var(--accent);display:block;padding:8px 0;font-size:13px}.reaction-phone[open]{padding-bottom:4px}.reaction-embed+.course-chapter{margin-top:20px}
 :root:has(body.theme-light){background:#fff;color-scheme:light}
 .web-locked #book,.web-locked .toolbar,.web-locked #category-tabs,.web-locked .header-actions{display:none!important}#training-web-gate{padding:20px}#training-web-gate iframe{display:block;width:100%;height:480px;border:0;background:#fff}#training-web-gate p{color:var(--muted)}

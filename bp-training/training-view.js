@@ -1,9 +1,11 @@
 'use strict';
 (() => {
-  let category='basics', group='basics', workspace='schedule', editing=false, dirty=false, lastRaw=null, blocked=false, trainingRole='none';
-  let catalog=updateTrainingBlockCatalog(trainingCatalog), history=[], sharedVersion=null, sharedCatalog=null, latestSharedVersion=0;
+  let category='basics', group='basics', workspace='catalog', editing=false, dirty=false, lastRaw=null, blocked=false, trainingRole='none';
+  const inAcademy=new URLSearchParams(location.search).get('academy')==='1';
+  const currentCatalog=(source,refresh=false)=>updateAcademyTrainingCatalog(source,trainingCatalog,refresh);
+  let catalog=currentCatalog(trainingCatalog), history=[], sharedVersion=null, sharedCatalog=null, latestSharedVersion=0;
   const draftKey='bp-training-system:draft:v2';
-  const revision=6;
+  const revision=7;
   const book=document.getElementById('book'), search=document.getElementById('project-search');
   const status=document.getElementById('status'), openProjects=new Set();
   let syncTimer=null,syncing=null,cloudDirty=false,cloudReady=false;
@@ -53,13 +55,23 @@
         localStorage.setItem(draftKey+':before-meeting:'+Date.now(),lastRaw);
         snapshot();
         if((value.revision||0)<3)catalog=updateTrainingMeetingCatalog(catalog,trainingCatalog);
-        catalog=updateTrainingBlockCatalog(catalog);
+        catalog=currentCatalog(catalog,true);
         const reaction=catalog.skills.find(item=>item.id==='warmup');
         if(reaction&&['身体启动','反应/手速榜','反应与手速榜','反应手速榜'].includes(reaction.title))reaction.title='反应训练';
-        save();
+        // Preserve the original draft; viewing never publishes or rewrites it.
       }
     }
   }catch{blocked=true;message('已保留无法读取的草稿，本次展示默认内容。编辑后请导出备份。');}
+  if(inAcademy){
+    document.body.classList.add('academy-embedded');
+    document.querySelector('header h1').textContent='训练项目';
+    document.getElementById('schedule-open').textContent='日程';
+    window.addEventListener('message',event=>{
+      if(event.origin===location.origin&&event.source===parent&&event.data?.type==='academy-training-theme'){
+        document.body.classList.toggle('theme-light',event.data.theme==='light');
+      }
+    });
+  }
   function tabs(container,items,selected,onSelect){
     container.replaceChildren();
     for(const [id,label] of items){const button=el('button',label);button.type='button';button.dataset.value=id;button.setAttribute('aria-pressed',String(id===selected));button.onclick=()=>onSelect(id);container.append(button);}
@@ -132,8 +144,9 @@
   function render(){
     window.trainingReaction?.hide();
     const inCatalog=workspace==='catalog';
+    document.getElementById('reaction-heading').hidden=!(inCatalog&&category==='skills');
     book.hidden=!inCatalog;
-    for(const [id,view] of [['catalog-open','catalog'],['schedule-open','schedule'],['players-open','players']])document.getElementById(id).setAttribute('aria-pressed',String(workspace===view));
+    for(const [id,view] of [['catalog-open','catalog']])document.getElementById(id).setAttribute('aria-pressed',String(workspace===view));
     document.getElementById('edit').hidden=!inCatalog||trainingRole!=='planner';
     document.getElementById('publish-catalog').hidden=trainingRole!=='planner';
     document.getElementById('category-tabs').hidden=!inCatalog;
@@ -142,8 +155,7 @@
     tabs(document.getElementById('category-tabs'),[['basics','基本功'],['scenes','情景训练'],['skills','反应测试']],category,id=>{category=id;search.value='';render();window.scrollTo({top:0});});
     if(category==='skills'&&!editing){
       document.querySelector('.toolbar').hidden=true;book.replaceChildren();
-      if(catalog.skills.some(item=>item.id==='warmup')){book.hidden=true;window.trainingReaction?.create(book,'leaderboard');}
-      else book.append(el('p','暂无反应测试项目','empty'));
+      book.hidden=true;window.trainingReaction?.create(book);
       return;
     }
     const sub=document.getElementById('group-tabs');sub.hidden=true;
@@ -196,13 +208,14 @@
   }
   search.addEventListener('input',render);
   document.getElementById('clear-search').onclick=()=>{search.value='';render();search.focus();};
-  document.getElementById('schedule-open').onclick=async()=>{if(!await flushCloud())return;workspace='schedule';message('');render();};
-  document.getElementById('players-open').onclick=async()=>{if(!await flushCloud())return;workspace='players';message('');render();};
+  document.getElementById('schedule-open').onclick=async()=>{try{if(window.trainingAPI?.openSchedule){const result=await window.trainingAPI.openSchedule();if(!result?.ok)message(result?.message||'训练安排暂时无法打开');}else if(inAcademy&&parent!==window)parent.postMessage({type:'academy-training-schedule'},location.origin);else window.open('https://docs.qq.com/sheet/DZXNNYVp4WGdTSUxh?tab=000006','_blank','noopener');}catch{message('训练安排暂时无法打开');}};
+  document.getElementById('boards-refresh').onclick=()=>window.trainingReaction?.refresh();
   document.getElementById('catalog-open').onclick=async()=>{if(!await flushCloud())return;workspace='catalog';message('');render();};
   document.getElementById('sync-retry').onclick=async()=>{if(latestSharedVersion!==sharedVersion){if(!confirm('团队内容已有新版本。确认用当前保留的输入重新同步？'))return;snapshot();sharedVersion=latestSharedVersion;}await flushCloud();};
-  window.addEventListener('bp-training-navigate',event=>{if(['schedule','players'].includes(event.detail)){workspace=event.detail;for(const [id,view] of [['catalog-open','catalog'],['schedule-open','schedule'],['players-open','players']])document.getElementById(id).setAttribute('aria-pressed',String(workspace===view));}});
+  window.addEventListener('bp-training-navigate',event=>{if(['schedule','players'].includes(event.detail)){workspace=event.detail;for(const [id,view] of [['catalog-open','catalog']])document.getElementById(id).setAttribute('aria-pressed',String(workspace===view));}});
   document.getElementById('phone-open').onclick=()=>{document.getElementById('more').open=false;document.getElementById('phone-dialog').showModal();};
   document.getElementById('phone-close').onclick=()=>document.getElementById('phone-dialog').close();
+  document.querySelector('#phone-dialog a').onclick=event=>{if(window.trainingAPI?.openReaction){event.preventDefault();window.trainingAPI.openReaction('player').catch(()=>message('选手页面暂时无法打开'));}};
   document.getElementById('phone-copy').onclick=async()=>{try{await navigator.clipboard.writeText('https://app.neondream.cn/reaction-training/');message('已复制链接');}catch{message('复制失败，请使用弹窗中的链接。');}};
   document.getElementById('publish-catalog').onclick=()=>{workspace='schedule';render();window.trainingReaction?.publishCatalog(catalog,sharedVersion).then(()=>message('已发布到团队')).catch(error=>message(error.message));document.getElementById('more').open=false;};
   document.getElementById('load-shared').onclick=()=>{if(!sharedCatalog||!valid(sharedCatalog)){message('请先打开训练安排读取团队内容。');return;}if(!confirm('载入团队内容？当前本地内容会保留恢复点。'))return;snapshot();catalog=JSON.parse(JSON.stringify(sharedCatalog));sharedVersion=latestSharedVersion;save();workspace='catalog';render();};
@@ -210,9 +223,9 @@
   document.getElementById('backup').onclick=()=>download(JSON.stringify({format:'training-system',version:2,revision,catalog,history},null,2),'训练系统_内容备份_'+Date.now()+'.json');
   document.getElementById('restore').onclick=()=>document.getElementById('importfile').click();
   document.getElementById('importfile').onchange=async event=>{
-    try{const file=event.target.files[0];if(!file)return;if(file.size>5000000)throw Error('备份超过5MB');const value=JSON.parse(await file.text());if(value.format!=='training-system'||value.version!==2||!valid(value.catalog))throw Error('请选择两大类新版训练内容备份，旧版草稿不会被覆盖');if(!confirm('用备份替换当前训练内容？当前内容将保留恢复点。'))return;snapshot();catalog=updateTrainingBlockCatalog(value.catalog);openProjects.clear();save();render();}catch(error){message('导入失败：'+error.message);}finally{event.target.value='';}
+    try{const file=event.target.files[0];if(!file)return;if(file.size>5000000)throw Error('备份超过5MB');const value=JSON.parse(await file.text());if(value.format!=='training-system'||value.version!==2||!valid(value.catalog))throw Error('请选择两大类新版训练内容备份，旧版草稿不会被覆盖');if(!confirm('用备份替换当前训练内容？当前内容将保留恢复点。'))return;snapshot();catalog=currentCatalog(value.catalog);openProjects.clear();save();render();}catch(error){message('导入失败：'+error.message);}finally{event.target.value='';}
   };
-  document.getElementById('history').onclick=()=>{if(!history.length){message('还没有可恢复的内容');return;}if(!confirm('恢复最近一次编辑或删除之前的内容？'))return;const previous=history.pop();catalog=updateTrainingBlockCatalog(previous.catalog);openProjects.clear();save();render();};
+  document.getElementById('history').onclick=()=>{if(!history.length){message('还没有可恢复的内容');return;}if(!confirm('恢复最近一次编辑或删除之前的内容？'))return;const previous=history.pop();catalog=currentCatalog(previous.catalog);openProjects.clear();save();render();};
   // Keep the original v1 draft untouched while the redesigned editor uses its own key.
   try{
     const legacy=localStorage.getItem('bp-training-system:draft:v1');
@@ -221,7 +234,7 @@
   window.trainingAPI?.onTheme(theme=>document.body.classList.toggle('theme-light',theme==='light'));
   window.addEventListener('bp-training-role',event=>{if(trainingRole===event.detail)return;trainingRole=event.detail;document.getElementById('publish-catalog').hidden=trainingRole!=='planner';if(workspace==='catalog')render();});
   window.addEventListener('bp-training-catalog',event=>{
-    latestSharedVersion=event.detail.version||0;sharedCatalog=event.detail.catalog;if(!valid(sharedCatalog))return;
+    latestSharedVersion=event.detail.version||0;sharedCatalog=event.detail.catalog;if(!valid(sharedCatalog))return;sharedCatalog=currentCatalog(sharedCatalog);
     if(!cloudReady){
       cloudReady=true;
       if(trainingRole==='planner'&&lastRaw&&JSON.stringify(catalog)!==JSON.stringify(sharedCatalog)){
@@ -235,9 +248,9 @@
     catalog=sharedCatalog;sharedVersion=latestSharedVersion;save(false);syncStatus('已同步');if(changed&&workspace==='catalog')render();
   });
   window.addEventListener('bp-training-published',event=>{sharedVersion=event.detail;save(false);});
-  (async()=>{try{const result=window.trainingAPI?.reactionSession ? await window.trainingAPI.reactionSession() : window.trainingWebAuthorization ? {ok:true,session:await window.trainingWebAuthorization.session()} : null;if(result?.ok){trainingRole=result.session?.role||'none';if(workspace==='catalog')render();}}catch{}})();
+
   async function closeTraining(){if(!await flushCloud())return;if(dirty&&!confirm('修改尚未保存，仍要关闭？'))return;window.trainingAPI?.close();}
-  const close=document.getElementById('training-close');close.hidden=!window.trainingAPI?.close;close.onclick=closeTraining;
+  const close=document.getElementById('training-close');close.hidden=inAcademy||!window.trainingAPI?.close;close.onclick=closeTraining;
   document.addEventListener('keydown',event=>{if(event.key==='Escape'){if(document.getElementById('more').open)document.getElementById('more').open=false;else closeTraining();}});
   document.addEventListener('click',event=>{if(!event.target.closest('#more'))document.getElementById('more').open=false;});
   window.addEventListener('beforeunload',event=>{if(dirty||cloudDirty){void flushCloud();event.preventDefault();event.returnValue='';}});
